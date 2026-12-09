@@ -20,22 +20,18 @@ export class ResourceService extends BaseHttpService {
   }
 
   update(id: string, updates: UpdateResourceDto): Observable<Resource> {
-    return this.patch<Resource>(`/${id}`, updates);
+    return this.put<Resource>(`/${id}`, updates);
   }
 
   deleteResource(id: string): Observable<void> {
     return super.delete<void>(`/${id}`);
   }
 
-  toggleFavorite(id: string, isFavorite: boolean): Observable<Resource> {
-    return this.patch<Resource>(`/${id}`, { isFavorite });
+  toggleFavorite(id: string): Observable<Resource> {
+    return this.patch<Resource>(`/${id}/favorite`, {});
   }
 
-  archive(id: string): Observable<Resource> {
-    return this.patch<Resource>(`/${id}`, { isArchived: true });
-  }
-
-  unarchive(id: string): Observable<Resource> {
-    return this.patch<Resource>(`/${id}`, { isArchived: false });
+  toggleArchive(id: string): Observable<Resource> {
+    return this.patch<Resource>(`/${id}/archive`, {});
   }
 }

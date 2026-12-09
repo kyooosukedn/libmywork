@@ -229,14 +229,25 @@ export const NotesStore = signalStore(
 
       const isPinned = !note.isPinned;
 
+      // Optimistically update UI
       patchState(store, {
         notes: store.notes().map((n) =>
           n.id === id ? { ...n, isPinned } : n
         ),
       });
 
-      noteService.togglePin(id, isPinned).subscribe({
+      // Call backend toggle endpoint
+      noteService.togglePin(id).subscribe({
+        next: (updatedNote) => {
+          // Update with actual response from server
+          patchState(store, {
+            notes: store.notes().map((n) =>
+              n.id === id ? updatedNote : n
+            ),
+          });
+        },
         error: (error) => {
+          // Revert on error
           patchState(store, {
             notes: store.notes().map((n) =>
               n.id === id ? { ...n, isPinned: !isPinned } : n

@@ -268,14 +268,25 @@ export const ResourcesStore = signalStore(
 
       const isFavorite = !resource.isFavorite;
 
+      // Optimistically update UI
       patchState(store, {
         resources: store.resources().map((r) =>
           r.id === id ? { ...r, isFavorite } : r
         ),
       });
 
-      resourceService.toggleFavorite(id, isFavorite).subscribe({
+      // Call backend toggle endpoint
+      resourceService.toggleFavorite(id).subscribe({
+        next: (updatedResource) => {
+          // Update with actual response from server
+          patchState(store, {
+            resources: store.resources().map((r) =>
+              r.id === id ? updatedResource : r
+            ),
+          });
+        },
         error: (error) => {
+          // Revert on error
           patchState(store, {
             resources: store.resources().map((r) =>
               r.id === id ? { ...r, isFavorite: !isFavorite } : r
@@ -283,6 +294,42 @@ export const ResourcesStore = signalStore(
             error: error.message,
           });
           console.error('Failed to toggle favorite:', error);
+        },
+      });
+    },
+
+    toggleArchive(id: string) {
+      const resource = store.resources().find((r) => r.id === id);
+      if (!resource) return;
+
+      const isArchived = !resource.isArchived;
+
+      // Optimistically update UI
+      patchState(store, {
+        resources: store.resources().map((r) =>
+          r.id === id ? { ...r, isArchived } : r
+        ),
+      });
+
+      // Call backend toggle endpoint
+      resourceService.toggleArchive(id).subscribe({
+        next: (updatedResource) => {
+          // Update with actual response from server
+          patchState(store, {
+            resources: store.resources().map((r) =>
+              r.id === id ? updatedResource : r
+            ),
+          });
+        },
+        error: (error) => {
+          // Revert on error
+          patchState(store, {
+            resources: store.resources().map((r) =>
+              r.id === id ? { ...r, isArchived: !isArchived } : r
+            ),
+            error: error.message,
+          });
+          console.error('Failed to toggle archive:', error);
         },
       });
     },

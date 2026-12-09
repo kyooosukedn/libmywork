@@ -1,0 +1,198 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  resources  Resource[]
+  notes      Note[]
+  categories Category[]
+  tags       Tag[]
+  sessions   Session[]
+
+  @@map("users")
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  userId       String
+  refreshToken String   @unique
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model Resource {
+  id          String       @id @default(uuid())
+  title       String
+  description String
+  type        ResourceType
+  url         String?
+  filePath    String?
+  categoryId  String?
+  isFavorite  Boolean      @default(false)
+  isArchived  Boolean      @default(false)
+  userId      String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags     ResourceTag[]
+  metadata ResourceMetadata?
+
+  @@map("resources")
+}
+
+model ResourceMetadata {
+  id          String   @id @default(uuid())
+  resourceId  String   @unique
+  fileSize    Int?
+  mimeType    String?
+  duration    Int?
+  views       Int      @default(0)
+  lastViewedAt DateTime?
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@map("resource_metadata")
+}
+
+model Note {
+  id         String   @id @default(uuid())
+  title      String
+  content    String   @db.Text
+  categoryId String?
+  isPinned   Boolean  @default(false)
+  isArchived Boolean  @default(false)
+  userId     String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags     NoteTag[]
+  metadata NoteMetadata?
+
+  @@map("notes")
+}
+
+model NoteMetadata {
+  id        String @id @default(uuid())
+  noteId    String @unique
+  wordCount Int    @default(0)
+  charCount Int    @default(0)
+
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@map("note_metadata")
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  icon        String?
+  color       String?
+  parentId    String?
+  order       Int      @default(0)
+  userId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent    Category?          @relation("CategoryChildren", fields: [parentId], references: [id], onDelete: Cascade)
+  children  Category[]         @relation("CategoryChildren")
+  resources Resource[]
+  notes     Note[]
+  metadata  CategoryMetadata?
+
+  @@map("categories")
+}
+
+model CategoryMetadata {
+  id            String @id @default(uuid())
+  categoryId    String @unique
+  resourceCount Int    @default(0)
+  noteCount     Int    @default(0)
+  childrenCount Int    @default(0)
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@map("category_metadata")
+}
+
+model Tag {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  color       String
+  userId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resources ResourceTag[]
+  notes     NoteTag[]
+  metadata  TagMetadata?
+
+  @@unique([name, userId])
+  @@map("tags")
+}
+
+model TagMetadata {
+  id            String    @id @default(uuid())
+  tagId         String    @unique
+  resourceCount Int       @default(0)
+  noteCount     Int       @default(0)
+  lastUsedAt    DateTime?
+
+  tag Tag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@map("tag_metadata")
+}
+
+model ResourceTag {
+  resourceId String
+  tagId      String
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  tag      Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, tagId])
+  @@map("resource_tags")
+}
+
+model NoteTag {
+  noteId String
+  tagId  String
+
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([noteId, tagId])
+  @@map("note_tags")
+}
+
+enum ResourceType {
+  DOCUMENT
+  LINK
+  VIDEO
+  CODE
+  FILE
+}

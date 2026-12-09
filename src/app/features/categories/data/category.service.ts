@@ -1,7 +1,12 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { BaseHttpService } from '@core/services/base-http.service';
-import { Category, CreateCategoryDto, UpdateCategoryDto, MoveCategoryDto } from '@core/models';
+import { Category, CreateCategoryDto, UpdateCategoryDto } from '@core/models';
+
+export interface MoveCategoryDto {
+  parentId?: string | null;
+  order?: number;
+}
 
 @Injectable({ providedIn: 'root' })
 export class CategoryService extends BaseHttpService {
@@ -15,34 +20,19 @@ export class CategoryService extends BaseHttpService {
     return this.get<Category>(`/${id}`);
   }
 
-  getRootCategories(): Observable<Category[]> {
-    return this.get<Category[]>('?parentId=null');
-  }
-
-  getChildren(parentId: string): Observable<Category[]> {
-    return this.get<Category[]>(`?parentId=${parentId}`);
-  }
-
   create(category: CreateCategoryDto): Observable<Category> {
     return this.post<Category>('', category);
   }
 
   update(id: string, updates: UpdateCategoryDto): Observable<Category> {
-    return this.patch<Category>(`/${id}`, updates);
+    return this.put<Category>(`/${id}`, updates);
   }
 
   deleteCategory(id: string): Observable<void> {
     return super.delete<void>(`/${id}`);
   }
 
-  moveCategory(dto: MoveCategoryDto): Observable<Category> {
-    return this.patch<Category>(`/${dto.categoryId}`, {
-      parentId: dto.newParentId,
-      order: dto.newOrder,
-    });
-  }
-
-  reorder(categoryIds: string[], parentId: string | null): Observable<void> {
-    return this.post<void>('/reorder', { categoryIds, parentId });
+  moveCategory(id: string, data: MoveCategoryDto): Observable<Category> {
+    return this.patch<Category>(`/${id}/move`, data);
   }
 }

@@ -20,22 +20,14 @@ export class NoteService extends BaseHttpService {
   }
 
   update(id: string, updates: UpdateNoteDto): Observable<Note> {
-    return this.patch<Note>(`/${id}`, updates);
+    return this.put<Note>(`/${id}`, updates);
   }
 
   deleteNote(id: string): Observable<void> {
     return super.delete<void>(`/${id}`);
   }
 
-  togglePin(id: string, isPinned: boolean): Observable<Note> {
-    return this.patch<Note>(`/${id}`, { isPinned });
-  }
-
-  archive(id: string): Observable<Note> {
-    return this.patch<Note>(`/${id}`, { isArchived: true });
-  }
-
-  unarchive(id: string): Observable<Note> {
-    return this.patch<Note>(`/${id}`, { isArchived: false });
+  togglePin(id: string): Observable<Note> {
+    return this.patch<Note>(`/${id}/pin`, {});
   }
 }

@@ -7,10 +7,13 @@ import {
   OnChanges,
   SimpleChanges,
   ChangeDetectionStrategy,
+  inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Note, CreateNoteDto } from '@core/models';
+import { CategoriesStore } from '../../../categories/categories.store';
+import { TagsStore } from '../../../tags/tags.store';
 
 @Component({
   selector: 'app-note-form',
@@ -83,16 +86,19 @@ import { Note, CreateNoteDto } from '@core/models';
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Category ID
+                Category
               </label>
-              <input
-                type="text"
-                formControlName="categoryId"
-                placeholder="Enter category ID..."
-                class="input"
-              />
+              <select formControlName="categoryId" class="input">
+                <option value="">None (Uncategorized)</option>
+                <option
+                  *ngFor="let category of categoriesStore.sortedCategories()"
+                  [value]="category.id"
+                >
+                  {{ category.icon }} {{ category.name }}
+                </option>
+              </select>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Temporary: Enter category ID (would be dropdown in production)
+                Choose a category to organize this note
               </p>
             </div>
 
@@ -100,14 +106,44 @@ import { Note, CreateNoteDto } from '@core/models';
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                 Tags
               </label>
-              <input
-                type="text"
-                formControlName="tagsInput"
-                placeholder="react, tutorial, frontend (comma-separated)"
-                class="input"
-              />
+              <div class="space-y-2">
+                <div class="flex flex-wrap gap-2 p-3 border-2 border-gray-200 dark:border-gray-600 rounded-lg min-h-[3rem]">
+                  <div
+                    *ngFor="let tag of selectedTags; let i = index"
+                    class="flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium text-white"
+                    [style.backgroundColor]="tag.color"
+                  >
+                    <span>{{ tag.name }}</span>
+                    <button
+                      type="button"
+                      (click)="removeTag(i)"
+                      class="hover:bg-white hover:bg-opacity-20 rounded-full p-0.5"
+                    >
+                      <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                  <span *ngIf="selectedTags.length === 0" class="text-gray-400 text-sm">
+                    No tags selected
+                  </span>
+                </div>
+                <select
+                  (change)="onTagSelected($event)"
+                  class="input"
+                  #tagSelect
+                >
+                  <option value="">Add a tag...</option>
+                  <option
+                    *ngFor="let tag of availableTags()"
+                    [value]="tag.id"
+                  >
+                    {{ tag.name }}
+                  </option>
+                </select>
+              </div>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Enter tags separated by commas
+                Select tags to cross-reference this note
               </p>
             </div>
 
@@ -162,7 +198,11 @@ export class NoteFormComponent implements OnInit, OnChanges {
   @Output() closed = new EventEmitter<void>();
   @Output() submitted = new EventEmitter<CreateNoteDto>();
 
+  categoriesStore = inject(CategoriesStore);
+  tagsStore = inject(TagsStore);
+
   form!: FormGroup;
+  selectedTags: Array<{ id: string; name: string; color: string }> = [];
 
   get isEditMode(): boolean {
     return !!this.note;
@@ -172,6 +212,8 @@ export class NoteFormComponent implements OnInit, OnChanges {
 
   ngOnInit(): void {
     this.initForm();
+    this.categoriesStore.loadCategories();
+    this.tagsStore.loadTags();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -181,8 +223,35 @@ export class NoteFormComponent implements OnInit, OnChanges {
     if (changes['isOpen'] && !changes['isOpen'].currentValue) {
       if (this.form) {
         this.form.reset();
+        this.selectedTags = [];
       }
     }
+  }
+
+  availableTags() {
+    const allTags = this.tagsStore.sortedTags();
+    const selectedIds = this.selectedTags.map(t => t.id);
+    return allTags.filter(tag => !selectedIds.includes(tag.id));
+  }
+
+  onTagSelected(event: Event) {
+    const select = event.target as HTMLSelectElement;
+    const tagId = select.value;
+    if (tagId) {
+      const tag = this.tagsStore.tags().find(t => t.id === tagId);
+      if (tag) {
+        this.selectedTags.push({
+          id: tag.id,
+          name: tag.name,
+          color: tag.color
+        });
+        select.value = '';
+      }
+    }
+  }
+
+  removeTag(index: number) {
+    this.selectedTags.splice(index, 1);
   }
 
   private initForm(): void {
@@ -190,7 +259,6 @@ export class NoteFormComponent implements OnInit, OnChanges {
       title: ['', [Validators.required, Validators.minLength(3)]],
       content: ['', [Validators.required, Validators.minLength(10)]],
       categoryId: [''],
-      tagsInput: [''],
       isPinned: [false],
     });
 
@@ -203,9 +271,15 @@ export class NoteFormComponent implements OnInit, OnChanges {
         title: this.note.title,
         content: this.note.content,
         categoryId: this.note.categoryId || '',
-        tagsInput: this.note.tags.join(', '),
         isPinned: this.note.isPinned,
       });
+
+      this.selectedTags = this.note.tags
+        .map(tagName => {
+          const tag = this.tagsStore.tags().find(t => t.name === tagName);
+          return tag ? { id: tag.id, name: tag.name, color: tag.color } : null;
+        })
+        .filter((t): t is { id: string; name: string; color: string } => t !== null);
     }
   }
 
@@ -224,15 +298,11 @@ export class NoteFormComponent implements OnInit, OnChanges {
 
     const formValue = this.form.value;
 
-    const tags = formValue.tagsInput
-      ? formValue.tagsInput.split(',').map((tag: string) => tag.trim()).filter(Boolean)
-      : [];
-
     const noteData: CreateNoteDto = {
       title: formValue.title,
       content: formValue.content,
       categoryId: formValue.categoryId || '1',
-      tags,
+      tags: this.selectedTags.map(t => t.name),
       isPinned: formValue.isPinned,
       isArchived: false,
       metadata: {},
